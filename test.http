@@ -1,0 +1,8 @@
+### 1. Test Login
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@bank.com",
+  "password": "Admin123!"
+}

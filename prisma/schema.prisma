@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  TELLER
+  ADMIN
+}
+
+enum AccountCategory {
+  DEPOSIT
+  CREDIT
+  LOAN
+}
+
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum TxnType {
+  TRANSFER
+  DEPOSIT
+  WITHDRAWAL
+  FEE
+  INTEREST
+  LOAN_DISBURSEMENT
+  LOAN_REPAYMENT
+}
+
+enum TxnStatus {
+  PENDING
+  POSTED
+  FAILED
+  REVERSED
+}
+
+enum Direction {
+  DEBIT
+  CREDIT
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id             BigInt       @id @default(autoincrement())
+  email          String       @unique
+  passwordHash   String
+  fullName       String
+  phone          String?
+  role           Role         @default(CUSTOMER)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  
+  accounts       Account[]
+  makerRequests  MakerCheckerRequest[] @relation("Maker")
+  approverReqs   MakerCheckerRequest[] @relation("Approver")
+
+  @@map("users")
+}
+
+model AccountProducts {
+  id              BigInt    @id @default(autoincrement())
+  productCode     String    @unique
+  productName     String
+  category        AccountCategory
+  interestRate    Decimal   @db.Decimal(8, 5)
+  minimumBalance  Decimal   @db.Decimal(18, 2)
+  isActive        Boolean   @default(true)
+  
+  accounts        Account[]
+
+  @@map("account_products")
+}
+
+model Account {
+  id              BigInt          @id @default(autoincrement())
+  userId          BigInt?
+  productId       BigInt
+  accountNumber   String          @unique
+  accountCategory AccountCategory
+  balance         Decimal         @db.Decimal(18, 2) @default(0)
+  status          AccountStatus   @default(ACTIVE)
+  createdAt       DateTime        @default(now())
+  
+  user            User?           @relation(fields: [userId], references: [id])
+  product         AccountProducts @relation(fields: [productId], references: [id])
+  
+  ledgerEntries   LedgerEntry[]
+  fromTxns        Transaction[]   @relation("FromAccount")
+  toTxns          Transaction[]   @relation("ToAccount")
+  withdrawalLogs  WithdrawalLog[]
+  policyBeneficiaries PolicyBeneficiary[]
+
+  @@map("accounts")
+}
+
+model Transaction {
+  id              BigInt    @id @default(autoincrement())
+  reference       String    @unique @default(uuid())
+  txnType         TxnType
+  status          TxnStatus @default(PENDING)
+  amount          Decimal   @db.Decimal(18, 2)
+  fromAccountId   BigInt?
+  toAccountId     BigInt?
+  createdAt       DateTime  @default(now())
+  
+  fromAccount     Account?  @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccount       Account?  @relation("ToAccount", fields: [toAccountId], references: [id])
+  ledgerEntries   LedgerEntry[]
+
+  @@map("transactions")
+}
+
+model LedgerEntry {
+  id              BigInt      @id @default(autoincrement())
+  transactionId   BigInt
+  accountId       BigInt
+  direction       Direction
+  amount          Decimal     @db.Decimal(18, 2)
+  balanceAfter    Decimal     @db.Decimal(18, 2)
+  createdAt       DateTime    @default(now())
+  
+  transaction     Transaction @relation(fields: [transactionId], references: [id])
+  account         Account     @relation(fields: [accountId], references: [id])
+
+  @@map("ledger_entries")
+}
+
+model WithdrawalLog {
+  id              BigInt   @id @default(autoincrement())
+  accountId       BigInt
+  amount          Decimal  @db.Decimal(18, 2)
+  channel         String
+  createdAt       DateTime @default(now())
+  
+  account         Account  @relation(fields: [accountId], references: [id])
+
+  @@map("withdrawal_logs")
+}
+
+model PolicyBeneficiary {
+  id              BigInt   @id @default(autoincrement())
+  accountId       BigInt
+  name            String
+  primaryShare    Int      @default(70)
+  secondaryShare  Int      @default(30)
+  
+  account         Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("policy_beneficiaries")
+}
+
+model MakerCheckerRequest {
+  id              BigInt        @id @default(autoincrement())
+  actionType      String
+  payload         Json
+  status          RequestStatus @default(PENDING)
+  makerId         BigInt
+  approverId      BigInt?
+  createdAt       DateTime      @default(now())
+  
+  maker           User          @relation("Maker", fields: [makerId], references: [id])
+  approver        User?         @relation("Approver", fields: [approverId], references: [id])
+
+  @@map("maker_checker_requests")
+}
