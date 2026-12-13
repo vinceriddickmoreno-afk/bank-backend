@@ -14,4 +14,18 @@ export class AccountsController {
       include: { product: true },
     });
   }
+
+  @Get('transactions/recent')
+  async getRecentTransactions(@Req() req: any) {
+    return this.prisma.transaction.findMany({
+      where: {
+        OR: [
+          { fromAccount: { userId: BigInt(req.user.userId) } },
+          { toAccount: { userId: BigInt(req.user.userId) } }
+        ]
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+  }
 }

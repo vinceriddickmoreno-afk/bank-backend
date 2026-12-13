@@ -61,6 +61,7 @@ model User {
   phone          String?
   role           Role         @default(CUSTOMER)
   isActive       Boolean      @default(true)
+  kycVerified    Boolean      @default(false)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   
@@ -77,7 +78,7 @@ model AccountProducts {
   productName     String
   category        AccountCategory
   interestRate    Decimal   @db.Decimal(8, 5)
-  minimumBalance  Decimal   @db.Decimal(18, 2)
+  minimumBalance  Decimal   @db.Decimal(18, 2) @default(500)
   isActive        Boolean   @default(true)
   
   accounts        Account[]
@@ -98,13 +99,27 @@ model Account {
   user            User?           @relation(fields: [userId], references: [id])
   product         AccountProducts @relation(fields: [productId], references: [id])
   
+  cards           Card[]
   ledgerEntries   LedgerEntry[]
   fromTxns        Transaction[]   @relation("FromAccount")
   toTxns          Transaction[]   @relation("ToAccount")
   withdrawalLogs  WithdrawalLog[]
-  policyBeneficiaries PolicyBeneficiary[]
 
   @@map("accounts")
+}
+
+model Card {
+  id              BigInt   @id @default(autoincrement())
+  accountId       BigInt
+  cardType        String   // DEBIT, CREDIT
+  cardNumber      String   @unique
+  status          String   @default("ACTIVE") // ACTIVE, FROZEN
+  expiryDate      String
+  createdAt       DateTime @default(now())
+  
+  account         Account  @relation(fields: [accountId], references: [id])
+
+  @@map("cards")
 }
 
 model Transaction {
@@ -115,6 +130,7 @@ model Transaction {
   amount          Decimal   @db.Decimal(18, 2)
   fromAccountId   BigInt?
   toAccountId     BigInt?
+  merchant        String?
   createdAt       DateTime  @default(now())
   
   fromAccount     Account?  @relation("FromAccount", fields: [fromAccountId], references: [id])
@@ -149,18 +165,6 @@ model WithdrawalLog {
   account         Account  @relation(fields: [accountId], references: [id])
 
   @@map("withdrawal_logs")
-}
-
-model PolicyBeneficiary {
-  id              BigInt   @id @default(autoincrement())
-  accountId       BigInt
-  name            String
-  primaryShare    Int      @default(70)
-  secondaryShare  Int      @default(30)
-  
-  account         Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
-
-  @@map("policy_beneficiaries")
 }
 
 model MakerCheckerRequest {

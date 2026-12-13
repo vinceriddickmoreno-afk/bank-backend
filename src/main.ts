@@ -3,7 +3,6 @@ import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 
-// Fix for Prisma BigInt JSON errors
 (BigInt.prototype as any).toJSON = function () { return this.toString(); };
 
 async function bootstrap() {
