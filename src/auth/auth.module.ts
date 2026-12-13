@@ -15,6 +15,6 @@ import { JwtStrategy } from './jwt.strategy';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],
-  exports: [AuthService, JwtModule, PassportModule], // <-- ADD THIS LINE
+  exports: [AuthService, JwtModule, PassportModule], // <-- CRITICAL FIX
 })
 export class AuthModule {}
